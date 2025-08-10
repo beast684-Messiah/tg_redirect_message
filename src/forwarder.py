@@ -61,7 +61,7 @@ class MessageForwarder:
             except Exception as e:
                 logging.exception("Failed to forward message: %s", e)
 
-        @self.client.on(events.Album(incoming=True, chats=self.source_chats or None))
+        @self.client.on(events.Album(chats=self.source_chats or None))
         async def album_handler(event: events.Album.Event) -> None:  # type: ignore[no-redef]
             if self.skip_own_messages and all(m.out for m in event.messages):
                 return
