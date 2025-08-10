@@ -79,23 +79,24 @@ logs() {
 }
 
 cleanup_session() {
-  # Remove leftover SQLite journal file that may cause database is locked
-  local session_name
+  # Remove leftover SQLite journal files that may cause database is locked
+  local session_name base
   if [ -f .env ]; then
     session_name=$(grep -E '^SESSION_NAME=' .env | head -n1 | cut -d'=' -f2-)
   fi
   session_name=${session_name:-myt_tg}
-  local journal="$APP_ROOT/session/${session_name}.session-journal"
+  base="$APP_ROOT/session/${session_name}.session"
   if is_running; then
     echo "Service is running. Stop it first before cleanup." >&2
     exit 1
   fi
-  if [ -f "$journal" ]; then
-    rm -f "$journal"
-    echo "Removed: $journal"
-  else
-    echo "No journal file found: $journal"
-  fi
+  for ext in "" ".wal" ".shm" "-journal" ".session-journal"; do
+    f="${base}${ext}"
+    if [ -f "$f" ]; then
+      rm -f "$f"
+      echo "Removed: $f"
+    fi
+  done
 }
 
 case "${1:-}" in

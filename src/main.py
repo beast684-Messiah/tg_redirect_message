@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Union
 
 from telethon import TelegramClient
+from telethon.sessions import SQLiteSession
 
 from .config import load_config
 from .forwarder import MessageForwarder
@@ -32,7 +33,18 @@ async def _run() -> None:
         format="%(asctime)s %(levelname)s %(message)s",
     )
 
-    async with TelegramClient(str(session_path), cfg.api_id, cfg.api_hash) as client:
+    # Use explicit SQLiteSession to tune pragmas
+    session = SQLiteSession(str(session_path))
+    try:
+        # Enable WAL and increase busy timeout to reduce lock errors
+        conn = session._conn  # type: ignore[attr-defined]
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=NORMAL")
+        conn.execute("PRAGMA busy_timeout=60000")
+    except Exception as e:
+        logging.debug("SQLite tuning skipped: %s", e)
+
+    async with TelegramClient(session, cfg.api_id, cfg.api_hash) as client:
         who = await client.get_me()
         logging.info("Client started as %s (id=%s)", who.first_name, who.id)
 
