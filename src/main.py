@@ -20,7 +20,7 @@ async def resolve_entity(client: TelegramClient, peer: Union[int, str]):
         raise
 
 
-async def async_main() -> None:
+async def _run() -> None:
     cfg = load_config()
 
     session_dir = Path("session")
@@ -36,11 +36,9 @@ async def async_main() -> None:
         who = await client.get_me()
         logging.info("Client started as %s (id=%s)", who.first_name, who.id)
 
-        # Resolve destination first
         dest_entity = await resolve_entity(client, cfg.destination_peer)
         logging.info("Destination resolved: id=%s username=%s", getattr(dest_entity, 'id', '?'), getattr(dest_entity, 'username', None))
 
-        # Resolve sources (if provided)
         resolved_sources = []
         if cfg.source_chats:
             for src in cfg.source_chats:
@@ -55,7 +53,7 @@ async def async_main() -> None:
         forwarder = MessageForwarder(
             client=client,
             source_chats=resolved_sources or cfg.source_chats,
-            destination_peer=dest_entity,  # pass entity for robustness
+            destination_peer=dest_entity,
             forward_mode=cfg.forward_mode,
             skip_own_messages=cfg.skip_own_messages,
         )
@@ -67,5 +65,16 @@ async def async_main() -> None:
         await client.run_until_disconnected()
 
 
+def main() -> None:
+    try:
+        asyncio.run(_run())
+    except Exception as e:
+        msg = str(e)
+        if "database is locked" in msg:
+            logging.error("Session SQLite locked. Likely another instance is running or previous crash left a journal file.")
+            logging.error("Stop other instances (scripts/manage.sh stop) or cleanup journal (scripts/manage.sh cleanup-session) then restart.")
+        raise
+
+
 if __name__ == "__main__":
-    asyncio.run(async_main()) 
+    main() 
