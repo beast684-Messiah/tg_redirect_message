@@ -9,6 +9,7 @@
 - 支持文本、链接、媒体与文档（PDF 等）
 - 支持“转发”模式（保留来源）或“复制”模式（不带来源）
 - 可忽略自己发送的消息，避免循环
+- 支持“无数据库模式”：使用 `SESSION_STRING` 存储会话，不在本地创建任何 `.session` 文件
 
 ### 需要的敏感信息（请自行准备）
 
@@ -18,61 +19,68 @@
 - **SOURCE_CHATS**: 需要监听的来源聊天，支持 `@用户名`、`t.me` 链接或数值 ID（频道/超级群常见为 `-100xxxxxxxxxx`）
 - **DESTINATION_PEER**: 你的好友（或任意目标对话）的 `@用户名` 或数值 ID
 
-> 提示：如果你无法确定 ID，可使用下文的“解析与查看 ID”脚本来获取。
+### 关于会话与“无数据库模式”
+
+- 推荐使用 `SESSION_STRING`（字符串会话），不会在磁盘创建数据库文件，更易部署。
+- 如何获取 `SESSION_STRING`：
+  ```bash
+  source .venv/bin/activate
+  python scripts/login.py
+  # 终端将打印一段长字符串，复制后写入你的 .env：
+  # SESSION_STRING=粘贴刚才的字符串
+  ```
+- 若未配置 `SESSION_STRING`，程序会退回到本地 `.session` 文件（SQLite），已内置 WAL/busy_timeout 降低锁冲突。
 
 ### 快速开始
 
-1. 克隆/进入项目目录（本仓库已初始化）
-
-2. 安装 Python 依赖与虚拟环境
+1. 安装依赖
 
 ```bash
 bash scripts/install.sh
 ```
 
-3. 复制并填写环境变量
+2. 复制并填写环境变量
 
 ```bash
 cp .env.example .env
-# 按注释填写 API_ID, API_HASH, PHONE_NUMBER, SOURCE_CHATS, DESTINATION_PEER 等
 ```
 
-4. 首次登录授权（交互式输入验证码）
+3. 首次登录并获取 `SESSION_STRING`
 
 ```bash
 source .venv/bin/activate
 python scripts/login.py
+# 将打印的 SESSION_STRING 填入 .env 后可删除本地 session 文件（可选）
 ```
 
-5. 解析与查看 ID（可选，帮助你获取 `SOURCE_CHATS`/`DESTINATION_PEER`）
-
-```bash
-# 解析任意 @用户名 或 t.me 链接，输出数值 ID 和基本信息
-python scripts/resolve.py --peer @some_channel
-python scripts/resolve.py --peer https://t.me/some_user
-
-# 列出你的会话（前 200 个），查看名称与 ID
-python scripts/resolve.py --list
-```
-
-6. 运行转发服务
+4. 运行服务
 
 ```bash
 bash scripts/run.sh
 ```
 
-### 后台运行
+### 后台运行与管理
 
-- 简单方式：
+- 单实例管理脚本：
 
 ```bash
-nohup bash scripts/run.sh > logs/run.out 2>&1 &
+bash scripts/manage.sh start    # 启动
+bash scripts/manage.sh status   # 查看状态
+bash scripts/manage.sh logs     # 实时日志
+bash scripts/manage.sh stop     # 停止
 ```
 
-- 或者将其配置为 macOS `launchd` 任务（可根据需要自行添加）。
+- 如使用本地 session 并发生锁：
+
+```bash
+bash scripts/manage.sh stop
+bash scripts/manage.sh cleanup-session
+bash scripts/manage.sh start
+```
 
 ### 配置说明（`.env`）
 
+- `SESSION_STRING`: 设置后启用无数据库模式；未设置则用 `SESSION_NAME` 的 .session 文件
 - `SOURCE_CHATS`: 多个来源用逗号分隔；支持 `@username`、`t.me/...` 或数值 ID（如 `-1001234567890`）
 - `DESTINATION_PEER`: 目标对话 `@username` 或数值 ID
 - `FORWARD_MODE`: `forward`（保留“转发自”）或 `copy`（复制成新消息）

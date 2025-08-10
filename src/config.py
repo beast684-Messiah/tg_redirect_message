@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass
-from typing import List, Union
+from typing import List, Union, Optional
 
 from dotenv import load_dotenv
 
@@ -55,6 +55,7 @@ class AppConfig:
     api_hash: str
     phone_number: str
     session_name: str
+    session_string: Optional[str]
     source_chats: List[Union[int, str]]
     destination_peer: Union[int, str]
     forward_mode: str  # 'forward' or 'copy'
@@ -69,6 +70,7 @@ def load_config() -> AppConfig:
     api_hash = os.environ["API_HASH"]
     phone_number = os.environ.get("PHONE_NUMBER", "")
     session_name = os.environ.get("SESSION_NAME", "myt_tg")
+    session_string = os.environ.get("SESSION_STRING") or None
 
     source_chats = _parse_peers(os.environ.get("SOURCE_CHATS"))
     dest_raw = os.environ.get("DESTINATION_PEER")
@@ -93,6 +95,7 @@ def load_config() -> AppConfig:
         api_hash=api_hash,
         phone_number=phone_number,
         session_name=session_name,
+        session_string=session_string,
         source_chats=source_chats,
         destination_peer=destination_peer,
         forward_mode=forward_mode,
