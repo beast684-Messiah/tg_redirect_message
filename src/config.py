@@ -22,12 +22,22 @@ def _normalize_chat_token(token: str) -> str:
     return token
 
 
+def _strip_inline_comment(value: str) -> str:
+    # Remove inline comments starting with '#'
+    # Only keep content before the first '#'
+    if "#" in value:
+        value = value.split("#", 1)[0]
+    return value.strip()
+
+
 def _parse_peers(raw: str | None) -> List[Union[int, str]]:
     if not raw:
         return []
+    raw = _strip_inline_comment(raw)
     parts = [p for p in (x.strip() for x in raw.split(",")) if p]
     results: List[Union[int, str]] = []
     for p in parts:
+        p = _strip_inline_comment(p)
         p = _normalize_chat_token(p)
         if re.fullmatch(r"-?\d+", p):
             try:
