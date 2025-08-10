@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg-info/
+.eggs/
+.build/
+.dist/
+
+# Environments
+.env
+.venv/
+venv/
+ENV/
+
+# macOS
+.DS_Store
+
+# Telethon session files
+*.session
+*.session-journal
+session/
+
+# Logs
+logs/
+*.log
+
+# IDE
+.vscode/
+.idea/
+
+# Cache
+.cache/
+.mypy_cache/
+.pytest_cache/ 
