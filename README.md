@@ -1,98 +1,145 @@
-## MYT_TG — Telegram 自动转发器
+## MYT_TG — Telegram Auto Forwarder
 
-将你订阅的频道或群组中的新消息，自动转发到指定好友（或任意对话）。支持文本、链接、文档（如 PDF）等常见消息类型。基于用户账号（MTProto）实现，无需将机器人加入目标频道。
+Forward new messages from one or more source channels/groups to a destination peer (your friend, yourself, or any dialog). Supports text, links, documents (e.g., PDF), photos, and albums. Works with your user account via MTProto, no bot is required.
 
-### 功能
+### Features
 
-- 监听多个来源频道/群组的新消息
-- 自动转发到单个目标对话（好友/自己/群/频道）
-- 支持文本、链接、媒体与文档（PDF 等）
-- 支持“转发”模式（保留来源）或“复制”模式（不带来源）
-- 可忽略自己发送的消息，避免循环
-- 支持“无数据库模式”：使用 `SESSION_STRING` 存储会话，不在本地创建任何 `.session` 文件
+- Listen to multiple source channels/groups
+- Forward to a single destination peer
+- Forward mode (preserve “Forwarded from”) or Copy mode (send as new)
+- Skips your own outgoing messages (configurable)
+- Safe fallbacks for protected sources:
+  - Extract and resend URLs when forwarding/copying is disallowed
+  - Optionally re-upload PDFs (application/pdf)
+- String session support (no local DB files)
 
-### 需要的敏感信息（请自行准备）
+### Repository Structure
 
-- **API_ID / API_HASH**: 前往 `https://my.telegram.org` 登录后，在 API Development Tools 创建应用获取
-- **PHONE_NUMBER**: 你的 Telegram 账号手机号（国际格式，例如 +852...），用于首次登录
-- **TG_2FA_PASSWORD（可选）**: 若账号开启两步验证
-- **SOURCE_CHATS**: 需要监听的来源聊天，支持 `@用户名`、`t.me` 链接或数值 ID（频道/超级群常见为 `-100xxxxxxxxxx`）
-- **DESTINATION_PEER**: 你的好友（或任意目标对话）的 `@用户名` 或数值 ID
+```
+MYT_TG/
+├── .env.example              # Environment template (no secrets)
+├── .gitignore                # Ignores .env, session files, logs, etc.
+├── LICENSE                   # MIT License
+├── README.md                 # This document
+├── requirements.txt          # Python dependencies
+├── scripts/
+│   ├── install.sh            # Create venv and install deps
+│   ├── login.py              # First-time login, prints SESSION_STRING
+│   ├── manage.sh             # start/stop/status/logs/cleanup-session
+│   ├── resolve.py            # Resolve @username/t.me to IDs; list dialogs
+│   └── run.sh                # Foreground runner (module mode)
+└── src/
+    ├── __init__.py
+    ├── config.py             # .env loader and config parsing
+    ├── forwarder.py          # Forward/copy logic and protected fallbacks
+    └── main.py               # App entrypoint
+```
 
-### 关于会话与“无数据库模式”
+### What you need (prepare yourself; do not commit secrets)
 
-- 推荐使用 `SESSION_STRING`（字符串会话），不会在磁盘创建数据库文件，更易部署。
-- 如何获取 `SESSION_STRING`：
-  ```bash
-  source .venv/bin/activate
-  python scripts/login.py
-  # 终端将打印一段长字符串，复制后写入你的 .env：
-  # SESSION_STRING=粘贴刚才的字符串
-  ```
-- 若未配置 `SESSION_STRING`，程序会退回到本地 `.session` 文件（SQLite），已内置 WAL/busy_timeout 降低锁冲突。
+- API_ID / API_HASH: obtain from `https://my.telegram.org` → API Development Tools
+- PHONE_NUMBER: your Telegram phone number (for first login only)
+- SESSION_STRING (recommended): printed by `scripts/login.py` after first login
+- SOURCE_CHATS: `@username`, `t.me/...`, or numeric ID (e.g., `-100xxxxxxxxxxxx`)
+- DESTINATION_PEER: `@username` or numeric ID
 
-### 快速开始
+No sensitive data is tracked:
 
-1. 安装依赖
+- `.env` is git-ignored; keep your secrets only in your local `.env`
+- Commit only `.env.example` and code
+
+### Quick Start
+
+1. Install deps
 
 ```bash
 bash scripts/install.sh
 ```
 
-2. 复制并填写环境变量
+2. Prepare environment
 
 ```bash
 cp .env.example .env
+# Fill API_ID, API_HASH, DESTINATION_PEER, SOURCE_CHATS, etc.
 ```
 
-3. 首次登录并获取 `SESSION_STRING`
+3. First login and get string session (no local DB files recommended)
 
 ```bash
 source .venv/bin/activate
 python scripts/login.py
-# 将打印的 SESSION_STRING 填入 .env 后可删除本地 session 文件（可选）
+# Copy the printed string into your .env as:
+# SESSION_STRING=...  (then you can ignore on-disk session files)
 ```
 
-4. 运行服务
+### Run (foreground)
 
 ```bash
-bash scripts/run.sh
+source .venv/bin/activate
+python -m src.main
+# Ctrl+C to stop
 ```
 
-### 后台运行与管理
+### Run (background) — single-instance manager
 
-- 单实例管理脚本：
-
-```bash
-bash scripts/manage.sh start    # 启动
-bash scripts/manage.sh status   # 查看状态
-bash scripts/manage.sh logs     # 实时日志
-bash scripts/manage.sh stop     # 停止
-```
-
-- 如使用本地 session 并发生锁：
+- Start/Status/Logs/Stop
 
 ```bash
-bash scripts/manage.sh stop
-bash scripts/manage.sh cleanup-session
 bash scripts/manage.sh start
+bash scripts/manage.sh status
+bash scripts/manage.sh logs
+bash scripts/manage.sh stop
 ```
 
-### 配置说明（`.env`）
+- As per your main steps example (absolute path):
 
-- `SESSION_STRING`: 设置后启用无数据库模式；未设置则用 `SESSION_NAME` 的 .session 文件
-- `SOURCE_CHATS`: 多个来源用逗号分隔；支持 `@username`、`t.me/...` 或数值 ID（如 `-1001234567890`）
-- `DESTINATION_PEER`: 目标对话 `@username` 或数值 ID
-- `FORWARD_MODE`: `forward`（保留“转发自”）或 `copy`（复制成新消息）
-- `SKIP_OWN_MESSAGES`: `true/false`，是否忽略自己发送的消息
-- `LOG_LEVEL`: `DEBUG/INFO/WARNING/ERROR`
+```bash
+bash /Users/ringocheung/Desktop/Coding_Projects/MYT_TG/scripts/manage.sh stop
+bash /Users/ringocheung/Desktop/Coding_Projects/MYT_TG/scripts/manage.sh start
+```
 
-### 注意事项
+- Logs location
 
-- 使用用户账号监听消息需确保你已加入相应频道/群组。
-- 若要转发到某位好友，请先与该好友至少聊过一次，以确保会话存在。
-- 遵守 Telegram 使用条款，避免滥用导致封禁（例如过高频率转发）。
+```bash
+/Users/ringocheung/Desktop/Coding_Projects/MYT_TG/logs/run.out
+# or
+tail -f /Users/ringocheung/Desktop/Coding_Projects/MYT_TG/logs/run.out
+```
 
-### 许可证
+### Configuration (.env)
+
+- SESSION_STRING: preferred; avoids any local DB .session files
+- SESSION_NAME: fallback on-disk session filename (if SESSION_STRING is empty)
+- SOURCE_CHATS: comma-separated list of `@username`, `t.me/...`, or numeric IDs
+- DESTINATION_PEER: `@username` or numeric ID
+- FORWARD_MODE: `forward` or `copy`
+- SKIP_OWN_MESSAGES: `true/false`
+- ALLOW_URLS_FROM_PROTECTED: `true/false` (send URLs when protected)
+- ALLOW_MEDIA_REUPLOAD: `true/false` (attempt to re-upload PDFs)
+- LOG_LEVEL: `DEBUG/INFO/WARNING/ERROR`
+
+### Getting IDs and usernames
+
+- Resolve any username or link
+
+```bash
+python scripts/resolve.py --peer @some_channel
+python scripts/resolve.py --peer https://t.me/some_user
+```
+
+- List recent dialogs (first ~200)
+
+```bash
+python scripts/resolve.py --list
+```
+
+### Notes and Troubleshooting
+
+- Protected sources: if forward/copy is disallowed, the app will send text + extracted URLs, and optionally re-upload PDFs.
+- Channel IDs: if you have short negative IDs like `-2583434050`, the app normalizes them to `-100...` form. Using `@username` is the most reliable.
+- “database is locked”: use `SESSION_STRING` to avoid local DB entirely. If you still use on-disk sessions, never run multiple instances; use `scripts/manage.sh stop` and `scripts/manage.sh cleanup-session`.
+- Make sure your account has joined the source channels/groups and has met the destination peer (at least one chat message) so the dialog exists.
+
+### License
 
 MIT
