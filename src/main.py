@@ -70,6 +70,8 @@ async def _run() -> None:
             destination_peer=dest_entity,
             forward_mode=cfg.forward_mode,
             skip_own_messages=cfg.skip_own_messages,
+            allow_urls_from_protected=cfg.allow_urls_from_protected,
+            allow_media_reupload=cfg.allow_media_reupload,
         )
         forwarder.register()
 

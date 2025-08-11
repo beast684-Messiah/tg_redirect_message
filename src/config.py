@@ -61,6 +61,8 @@ class AppConfig:
     forward_mode: str  # 'forward' or 'copy'
     skip_own_messages: bool
     log_level: str
+    allow_urls_from_protected: bool
+    allow_media_reupload: bool
 
 
 def load_config() -> AppConfig:
@@ -90,6 +92,9 @@ def load_config() -> AppConfig:
 
     log_level = os.environ.get("LOG_LEVEL", "INFO").upper()
 
+    allow_urls_from_protected = _parse_bool(os.environ.get("ALLOW_URLS_FROM_PROTECTED"), True)
+    allow_media_reupload = _parse_bool(os.environ.get("ALLOW_MEDIA_REUPLOAD"), True)
+
     return AppConfig(
         api_id=api_id,
         api_hash=api_hash,
@@ -101,4 +106,6 @@ def load_config() -> AppConfig:
         forward_mode=forward_mode,
         skip_own_messages=skip_own,
         log_level=log_level,
+        allow_urls_from_protected=allow_urls_from_protected,
+        allow_media_reupload=allow_media_reupload,
     ) 
